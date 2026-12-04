@@ -1,0 +1,9 @@
+NOIR BEATS
+==========
+Abrir:  doble clic en index.html
+   o en la terminal, dentro de esta carpeta:
+     python3 -m http.server 8000
+   y luego visita http://localhost:8000  en el navegador.
+
+Para cambiar nombres de álbumes: abre index.html con un editor y busca  const TR=[  (campo t: 'LUX', 'Ruby'...).
+Las fuentes se cargan de Google Fonts (hace falta internet; sin internet usa otra letra).
