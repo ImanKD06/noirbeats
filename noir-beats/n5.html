@@ -1,0 +1,31 @@
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+/* Álbumes: edita títulos, humor o palabras aquí. Cada pista tiene su propio ritmo sintetizado. */
+const TR=[
+ {t:'Velo',img:'img/c1.png',mood:'Chill',bpm:92,root:57,k:'x.....x...x.....',s:'....x.......x...',h:'x.x.x.x.x.x.x.x.',b:'0.....0...3...5.',a:'7...5...3...5.7.',lead:'sine',cut:1800,words:['VELO','LUZ','CALMA','CIELO']},
+ {t:'Ruby',artist:'Jennie',img:'img/c2.png',mood:'Pop oscuro',bpm:110,root:52,k:'x...x...x...x...',s:'....x.......x...',h:'..x...x...x...x.',b:'0..0..3...0..5..',a:'5.7.5.3.5.7.9.7.',lead:'square',cut:2600,words:['RUBY','ROJO','FUEGO','BRILLA']},
+ {t:'Starboy',img:'img/c3.png',mood:'Trap',bpm:100,root:50,k:'x.....x..x......',s:'........x.......',h:'xxxxxxxxxxxxxxxx',b:'0.......3.....5.',a:'..7...5...7.....',lead:'sawtooth',cut:1400,words:['STAR','NOCHE','NEÓN','BOY']},
+ {t:'Trapecio',img:'img/c4.png',mood:'House',bpm:124,root:55,k:'x...x...x...x...',s:'....x.......x...',h:'..o...o...o...o.',b:'0.0.3.0.5.0.3.0.',a:'7.9.7.5.7.9.7.5.',lead:'square',cut:3000,words:['SUBE','AIRE','ALTURA','VUELA']},
+ {t:'Paseo de Estrellas',img:'img/c5.png',mood:'Disco',bpm:118,root:53,k:'x...x...x...x...',s:'....x.......x...',h:'.xo.xo.xo.xo.xo.',b:'0.5.0.5.3.5.3.5.',a:'9.7.9.7.5.7.5.7.',lead:'square',cut:3200,words:['DISCO','GLAM','ESTRELLA','BRILLO']},
+ {t:'Noir',img:'img/c6.png',mood:'Oscuro',bpm:84,root:48,k:'x.......x.x.....',s:'....x.......x...',h:'..x...x...x...xx',b:'0.......0.....3.',a:'..5.....3...2...',lead:'sawtooth',cut:1100,words:['NOIR','SOMBRA','TERCIOPELO','UÑAS']}
+];
+const BARS=16,SC=[0,3,5,7,10],deg=d=>SC[d%5]+12*Math.floor(d/5);
+let ctx,master,an,delay,noise,fd,playing=false,cur=0,timer=null,nextT=0,step=0,startT=0,opened=false,beatLis=[];
+function initAudio(){
+  if(ctx){ctx.resume();return}
+  ctx=new(window.AudioContext||window.webkitAudioContext)();
+  master=ctx.createGain();master.gain.value=+$('#vol').value/100;
+  const comp=ctx.createDynamicsCompressor();an=ctx.createAnalyser();an.fftSize=256;an.smoothingTimeConstant=.78;
+  master.connect(comp);comp.connect(an);an.connect(ctx.destination);
+  delay=ctx.createDelay(1);delay.delayTime.value=.32;const fb=ctx.createGain();fb.gain.value=.32,dg=ctx.createGain();dg.gain.value=.3;
+  delay.connect(fb);fb.connect(delay);delay.connect(dg);dg.connect(master);
+  const n=ctx.sampleRate;noise=ctx.createBuffer(1,n,n);const d=noise.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;
+  fd=new Uint8Array(an.frequencyBinCount);
+}
+var dg;
+const mtof=m=>440*2**((m-69)/12);
+function kick(t){const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.setValueAtTime(165,t);o.frequency.exponentialRampToValueAtTime(42,t+.15);g.gain.setValueAtTime(1,t);g.gain.exponentialRampToValueAtTime(.001,t+.34);o.connect(g);g.connect(master);o.start(t);o.stop(t+.36)}
+function hiss(t,dur,hp,vol){const s=ctx.createBufferSource();s.buffer=noise;const f=ctx.createBiquadFilter();f.type='highpass';f.frequency.value=hp;const g=ctx.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);s.connect(f);f.connect(g);g.connect(master);s.start(t,Math.random()*.4);s.stop(t+dur+.02)}
+function tone(t,m,dur,type,vol,cut,send){const o=ctx.createOscillator(),g=ctx.createGain(),f=ctx.createBiquadFilter();o.type=type;o.frequency.value=mtof(m);f.type='lowpass';f.frequency.value=cut;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.012);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(f);f.connect(g);g.connect(master);if(send)g.connect(delay);o.start(t);o.stop(t+dur+.05)}
+function sched(){
+  const T=TR[cur],sd=60/T.bpm/4;
+  while(nextT<ctx.currentTime+.14){
